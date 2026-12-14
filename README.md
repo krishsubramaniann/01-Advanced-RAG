@@ -2,7 +2,7 @@
 
 <div align="center">
 
-# Atlas Enterprise AI
+# RAG AI 101 - Project 1
 
 ### Enterprise Knowledge Assistant with RAG, LangGraph, AWS Bedrock, and Automated AWS Deployment
 
