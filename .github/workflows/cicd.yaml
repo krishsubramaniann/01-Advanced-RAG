@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: atlas-deployment
+  group: rag01-deployment
   cancel-in-progress: false
 
 jobs:
@@ -95,7 +95,7 @@ jobs:
     needs: build-and-push-ecr-image
 
     runs-on: [self-hosted, linux, x64, Rag01-machine]
-    environment: production
+    environment: Rag01-Project
 
     steps:
 
@@ -265,7 +265,7 @@ jobs:
           set -euo pipefail
 
           docker run -d \
-            --name atlas-enterprise-ai \
+            --name 01-advanced-rag \
             --restart unless-stopped \
             -e AWS_ACCESS_KEY_ID \
             -e AWS_SECRET_ACCESS_KEY \
@@ -302,10 +302,10 @@ jobs:
 
           if ! docker inspect \
             -f '{{.State.Running}}' \
-            atlas-enterprise-ai | grep -qx true; then
+            01-advanced-rag | grep -qx true; then
 
             echo "::error::Container is not running"
-            docker logs --tail 100 atlas-enterprise-ai
+            docker logs --tail 100 01-advanced-rag
             exit 1
           fi
 
@@ -315,7 +315,7 @@ jobs:
             http://127.0.0.1:8000/ \
             > /dev/null
 
-          echo "Atlas Enterprise AI deployed successfully"
+          echo "01-advanced-rag deployed successfully"
 
       # ----------------------------------------
       # CLEANUP
