@@ -48,7 +48,7 @@ jobs:
     name: Continuous Delivery
     needs: integration
     runs-on: ubuntu-latest
-    environment: production
+    environment: Rag01-Project
 
     steps:
       - name: Checkout Code
