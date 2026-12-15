@@ -1,9 +1,27 @@
 // Simple single-workspace UI. No login, tokens, or user accounts.
 const $=id=>document.getElementById(id);
 // Single-workspace conversation identifier, not an authentication token.
-let conversationId=sessionStorage.getItem('atlas_conversation_id')||crypto.randomUUID();
+
+// FIX: crypto.randomUUID() only exists on HTTPS pages or http://localhost.
+// On http://18.188.51.176:8000 it is undefined, so calling it crashed this whole
+// file and no button (upload, chat, tabs) ever got its click handler.
+// newId() uses crypto.randomUUID() when available, otherwise builds the same kind
+// of random ID with crypto.getRandomValues(), which works on plain HTTP too.
+function newId(){
+  if(window.isSecureContext && typeof crypto.randomUUID==='function'){
+    return crypto.randomUUID();
+  }
+  const bytes=crypto.getRandomValues(new Uint8Array(16));
+  bytes[6]=(bytes[6]&0x0f)|0x40; // version 4
+  bytes[8]=(bytes[8]&0x3f)|0x80; // variant
+  const hex=[...bytes].map(b=>b.toString(16).padStart(2,'0')).join('');
+  return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+}
+
+let conversationId=sessionStorage.getItem('atlas_conversation_id')||newId();  // CHANGED: was crypto.randomUUID()
 sessionStorage.setItem('atlas_conversation_id',conversationId);
-$('newChat').onclick=()=>{conversationId=crypto.randomUUID();sessionStorage.setItem('atlas_conversation_id',conversationId);$('messages').replaceChildren();toast('Started a new conversation')};
+// CHANGED below: conversationId=newId() instead of crypto.randomUUID()
+$('newChat').onclick=()=>{conversationId=newId();sessionStorage.setItem('atlas_conversation_id',conversationId);$('messages').replaceChildren();toast('Started a new conversation')};
 
 const toast=msg=>{const el=$('toast');el.textContent=msg;el.style.display='block';setTimeout(()=>el.style.display='none',4000)};
 const api=async(path,options={})=>{const res=await fetch(path,{...options,headers:{'Content-Type':'application/json',...(options.headers||{})}});const data=await res.json();if(!res.ok)throw Error(data.detail||'Request failed');return data};

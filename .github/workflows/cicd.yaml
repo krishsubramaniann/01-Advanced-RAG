@@ -1,4 +1,3 @@
-
 name: Atlas Enterprise AI CI/CD
 
 on:
@@ -219,7 +218,8 @@ jobs:
 
       - name: Stop Old Container
         run: |
-          docker rm -f atlas-enterprise-ai || true
+          # CHANGED: remove the current container name and the legacy name so docker run --name never collides.
+          docker rm -f 01-advanced-rag atlas-enterprise-ai || true
 
       # ----------------------------------------
       # START NEW CONTAINER WITH GITHUB SECRETS
@@ -309,11 +309,27 @@ jobs:
             exit 1
           fi
 
-          curl --fail --silent --show-error \
+          # CHANGED: home page check (UI is being served); prints logs on failure.
+          if ! curl --fail --silent --show-error \
             --retry 5 \
             --retry-delay 3 \
             http://127.0.0.1:8000/ \
-            > /dev/null
+            > /dev/null; then
+            echo "::error::Home page check failed"
+            docker logs --tail 100 01-advanced-rag
+            exit 1
+          fi
+
+          # NEW: the home page needs no database or AWS. Also check that PostgreSQL is reachable.
+          if ! curl --fail --silent --show-error \
+            --retry 5 \
+            --retry-delay 3 \
+            http://127.0.0.1:8000/health/ready \
+            > /dev/null; then
+            echo "::error::Readiness check failed (database unreachable?)"
+            docker logs --tail 100 01-advanced-rag
+            exit 1
+          fi
 
           echo "01-advanced-rag deployed successfully"
 
