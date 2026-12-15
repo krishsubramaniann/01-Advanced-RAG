@@ -262,7 +262,7 @@ docker run --rm --name atlas-enterprise-ai \
   --env-file .env -p 8000:8000 atlas-enterprise-ai:local
 ```
 
-On Linux, if using an AWS profile instead of environment credentials, provide credentials through a secure supported mechanism. For the EC2 deployment, the container should use the instance role's credentials.
+On Linux, if using an AWS profile instead of environment credentials, provide credentials through a secure supported mechanism.
 
 ## CI/CD Deployment to AWS
 
@@ -272,9 +272,9 @@ This repository's intended deployment pattern uses **GitHub Actions + Amazon ECR
 
 1. **ECR:** Create a private repository named `atlas-enterprise-ai` (or choose your own name).
 2. **EC2:** Launch a Linux instance with Docker, AWS CLI, and a GitHub Actions self-hosted runner. Restrict network access and protect the runner.
-3. **EC2 IAM role:** Grant the permissions required to pull ECR images and invoke the application services (Bedrock and the specific S3 bucket). Avoid permanent access keys on the instance.
-4. **GitHub IAM role:** Configure GitHub Actions OIDC for temporary credentials, with permissions to push to the target ECR repository and a trust policy restricted to your repository/branch.
-5. **Runtime configuration:** Store the application environment securely on EC2 (for a basic demo, `/opt/atlas/.env` with restrictive permissions; prefer a managed secret store in production).
+3. **AWS credentials for deployment:** Provide credentials with permissions to pull ECR images and invoke the application services (Bedrock and the specific S3 bucket).
+4. **GitHub IAM role:** Configure GitHub Actions OIDC for temporary credentials, with permissions to push to the target ECR repository and a trust policy restricted to your repository and `production` environment.
+5. **Runtime configuration:** Configure the application secrets in GitHub Actions as required by the deployment job.
 
 ### GitHub Actions configuration
 
@@ -285,11 +285,14 @@ Add the following repository **Variables** under `Settings → Secrets and varia
 | `AWS_REGION` | `us-east-1` |
 | `ECR_REPOSITORY_NAME` | `atlas-enterprise-ai` |
 
-Add this repository **Secret**:
+Add these **Secrets** at repository level or in the `production` environment:
 
 | Name | Purpose |
 | --- | --- |
 | `AWS_ROLE_ARN` | ARN of the AWS IAM role assumed by GitHub Actions using OIDC |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Credentials used by the deployment job and passed to the container |
+
+Also configure the application secrets listed in the workflow's **Validate Application Secrets** step. The delivery job uses access keys if `AWS_ROLE_ARN` is not set; OIDC is preferred. `AWS_REGION` and `ECR_REPOSITORY_NAME` can alternatively be stored as secrets for compatibility with existing setups.
 
 **Important:** `ECR_REPOSITORY_NAME` is just the name, **not** the full ECR URI. The ECR login action provides the registry URL.
 
@@ -300,7 +303,7 @@ The deployment workflow should:
 3. Authenticate to AWS using OIDC.
 4. Build the Docker image and tag it with `${{ github.sha }}`.
 5. Push the image to ECR.
-6. Run the deployment job on the trusted EC2 runner (`runs-on: [self-hosted, linux, x64, atlas-ec2]`, if that label is registered).
+6. Run the deployment job on the trusted EC2 runner (`runs-on: [self-hosted, linux, x64, Rag01-machine]`).
 7. Pull the exact image, replace the container, and verify application health.
 
 Example deployment commands executed **on the EC2 runner**:
@@ -312,7 +315,7 @@ docker rm -f atlas-enterprise-ai || true
 docker run -d \
   --name atlas-enterprise-ai \
   --restart unless-stopped \
-  --env-file /opt/atlas/.env \
+  --env-file /path/to/secure-runtime.env \
   -p 8000:8000 \
   "$IMAGE"
 ```
